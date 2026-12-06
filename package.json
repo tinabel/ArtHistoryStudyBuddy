@@ -1,26 +1,24 @@
 {
   "name": "art-history-study",
   "version": "1.0.0",
-  "main": "build/main/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-assets.mjs",
-    "start": "npm run build && electron .",
+    "build": "tsc -p tsconfig.renderer.json && node scripts/copy-assets.mjs",
+    "start": "tauri dev",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "jest",
     "test:coverage": "jest --coverage",
-    "package": "npm run build && electron-packager . \"Art History Study Buddy\" --platform=darwin --out=dist --overwrite --icon=assets/icon.icns --ignore=\"^/(\\.claude|\\.github|dist|src|test|scripts|coverage|tsconfig.*|jest.config.cjs|eslint.config.mjs|sample-exam.md)\"",
-    "dist": "npm run package && node scripts/make-dmg.mjs",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "dist": "tauri build",
     "check:apis": "node scripts/check-apis.mjs"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.0",
     "@eslint/js": "^10.0.1",
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.6",
-    "electron": "^45.2.3",
     "eslint": "^10.14.0",
     "globals": "^17.14.0",
     "jest": "^30.5.2",
@@ -30,8 +28,5 @@
   },
   "engines": {
     "node": ">=22.13"
-  },
-  "overrides": {
-    "minimatch": "^11.0.1"
   }
 }

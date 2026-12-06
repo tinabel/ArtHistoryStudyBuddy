@@ -2,7 +2,7 @@
 //
 // To add a place to search: write a client in api/ with a `searchReadings(query, limit)` function, add one line to
 // READING_SOURCES below, and allow its address in the Content-Security-Policy in index.html (connect-src), unless it
-// can only be reached through the main process (like Project Gutenberg's catalogue).
+// can only be reached through the backend (like Project Gutenberg's catalogue).
 import * as archive from '../api/archive.js';
 import * as gutenberg from '../api/gutenberg.js';
 import * as wikipedia from '../api/wikipedia.js';

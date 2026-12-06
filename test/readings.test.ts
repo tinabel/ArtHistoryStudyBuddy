@@ -24,7 +24,7 @@ function stubDownloads(table: Record<string, string>): string[] {
     fetchText: jest.fn((address: string) => {
       asked.push(address);
       const hit = Object.entries(table).find(([part]) => address.includes(part));
-      return hit ? Promise.resolve({ text: hit[1], url: address }) : Promise.reject(new Error("Error invoking remote method 'fetch-text': Error: That address is not on the public internet."));
+      return hit ? Promise.resolve({ text: hit[1], url: address }) : Promise.reject(new Error("That address is not on the public internet."));
     }),
   } as unknown as typeof window.api;
   return asked;
@@ -110,7 +110,7 @@ describe('completing a reading', () => {
     expect((await readingFromLink('https://example.org/essay', 'My Title')).title).toBe('My Title');
   });
 
-  it('gives the user the app\'s own message when a page is refused, not the Electron wrapper', async () => {
+  it('gives the user the app\'s own message when a page is refused', async () => {
     stubDownloads({});
     await expect(readingFromLink('https://intranet.example/')).rejects.toThrow('That address is not on the public internet.');
   });

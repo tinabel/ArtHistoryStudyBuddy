@@ -1,4 +1,4 @@
-// Shared data shapes. What gets saved is defined in shared/data.d.ts (the main process stores it);
+// Shared data shapes. What gets saved is defined in shared/data.d.ts (the backend stores it);
 // the rest here only exists while the app runs.
 import type { Kind, Reading } from '../../shared/data.js';
 
