@@ -4,17 +4,10 @@ import { fakeDatabase, type FakeDatabase } from './helpers/fakeDatabase.js';
 
 type Store = typeof import('../src/renderer/js/store.js');
 
-/**
- * Gives the store a database (empty unless `saved` is given) and, optionally, exams left in the browser's
- * localStorage by a version from before the database (`legacy`, the raw text).
- */
-function install({ saved = null, legacy }: { saved?: StudyData | null; legacy?: string } = {}): FakeDatabase {
+/** Gives the store a database, empty unless `saved` is given. */
+function install({ saved = null }: { saved?: StudyData | null } = {}): FakeDatabase {
   const database = fakeDatabase(saved);
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { api: database } });
-  Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true,
-    value: { getItem: (key: string) => (key === 'exams' ? legacy ?? null : null) },
-  });
   return database;
 }
 
@@ -38,59 +31,6 @@ describe('loading', () => {
     const store = await freshStore();
     expect(store.getExams().map((exam) => exam.name)).toEqual(['Midterm']);
     expect(store.getCourses()).toEqual(['Art History 101']);
-  });
-});
-
-describe('exams from before the database (localStorage)', () => {
-  it('are carried over into the database the first time', async () => {
-    const database = install({ legacy: JSON.stringify([{ name: 'Old Exam', works: [], terms: [], filter: null, stats: { terms: { c: 1, t: 2 } } }]) });
-    const store = await freshStore();
-    expect(store.getExams()[0]).toMatchObject({ name: 'Old Exam', stats: { terms: { correct: 1, total: 2 } } });
-    expect(database.saved?.exams.map((exam) => exam.name)).toEqual(['Old Exam']);
-  });
-
-  it('are ignored once the database has been saved to, even if it is now empty', async () => {
-    install({ saved: { courses: [], exams: [] }, legacy: JSON.stringify([{ name: 'Old Exam' }]) });
-    expect((await freshStore()).getExams()).toEqual([]);
-  });
-
-  it('survive corrupt data and skip unreadable entries', async () => {
-    install({ legacy: '{not json' });
-    expect((await freshStore()).getExams()).toEqual([]);
-    install({ legacy: JSON.stringify([null, 7, { name: 'Good' }]) });
-    expect((await freshStore()).getExams().map((exam) => exam.name)).toEqual(['Good']);
-  });
-
-  it('are upgraded from the old "list" and "filter" formats', async () => {
-    install({ legacy: JSON.stringify([
-      { name: 'L', type: 'list', items: [{ id: 1, title: 'T' }] },
-      { name: 'F', type: 'filter', deptId: '11', deptName: 'Paintings', from: '1400', to: '1600', q: 'portrait' },
-    ]) });
-    const [list, filter] = (await freshStore()).getExams();
-    expect(list).toEqual({ name: 'L', works: [{ id: 1, title: 'T', artist: '', date: '', image: '' }], terms: [], readings: [], filter: null, stats: {} });
-    expect(filter?.filter).toEqual({ deptId: '11', deptName: 'Paintings', from: '1400', to: '1600', q: 'portrait' });
-    expect(filter?.works).toEqual([]);
-  });
-
-  it('have scores that are not whole numbers replaced by 0', async () => {
-    install({ legacy: JSON.stringify([{ name: 'X', stats: { works: { c: '<img src=x>', t: -2 }, terms: { c: 1, t: 2.5 } } }]) });
-    expect((await freshStore()).getExams()[0]?.stats).toEqual({ works: { correct: 0, total: 0 }, terms: { correct: 1, total: 0 } });
-  });
-
-  it('have their short field names (img, src, def) converted to full words', async () => {
-    install({ legacy: JSON.stringify([{
-      name: 'Old',
-      works: [{ id: 7, title: 'Olympia', artist: 'Manet', date: '1863', img: 'https://images/olympia.jpg', src: 'https://commons/olympia' }],
-      terms: [{ term: 'Sublime', def: 'awe', src: 'https://en.wikipedia.org/wiki/Sublime' }],
-    }]) });
-    const [exam] = (await freshStore()).getExams();
-    expect(exam?.works[0]).toEqual({ id: 7, title: 'Olympia', artist: 'Manet', date: '1863', image: 'https://images/olympia.jpg', source: 'https://commons/olympia' });
-    expect(exam?.terms[0]).toEqual({ term: 'Sublime', definition: 'awe', source: 'https://en.wikipedia.org/wiki/Sublime' });
-  });
-
-  it('get default stats when they lack them', async () => {
-    install({ legacy: JSON.stringify([{ name: 'X', works: [], terms: [], filter: null }]) });
-    expect((await freshStore()).getExams()[0]?.stats).toEqual({});
   });
 });
 

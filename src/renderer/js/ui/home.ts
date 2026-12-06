@@ -1,4 +1,5 @@
 // Home view: exams, grouped by class when there are classes.
+import { examToMarkdown } from '../exportMarkdown.js';
 import { addCourse, getCourses, getExams, overallStats, removeCourse, removeExam, resetStats, setExamCourse } from '../store.js';
 import type { Exam } from '../types.js';
 import { indexOf, type ActionMap } from './actions.js';
@@ -34,6 +35,7 @@ const examRow = (exam: Exam, index: number): string => `
       ${courseSelect(exam, index)}
       <button type="button" data-action="home.study" data-i="${index}">Study</button>
       ${exam.readings.length ? `<button type="button" class="secondary" data-action="home.readings" data-i="${index}">Readings</button>` : ''}
+      <button type="button" class="secondary" title="Save as a markdown file" data-action="home.export" data-i="${index}">Export</button>
       <button type="button" class="secondary" title="Reset scores" data-action="home.reset" data-i="${index}">↺</button>
       <button type="button" class="danger" title="Delete exam" data-action="home.delete" data-i="${index}">✕</button>
     </div>
@@ -56,6 +58,7 @@ const courseSection = (name: string): string => `
   </section>`;
 
 export function render(): void {
+  byId('homeMsg').textContent = '';
   const courses = getCourses();
   const unassigned = examRows('');
   let html = courses.map(courseSection).join('');
@@ -72,6 +75,16 @@ export const actions: ActionMap = {
   'home.readings': (element) => {
     const exam = getExams()[indexOf(element)];
     if (exam) readingList.open(exam);
+  },
+  'home.export': async (element) => {
+    const exam = getExams()[indexOf(element)];
+    if (!exam) return;
+    try {
+      const saved = await window.api.saveMd(`${exam.name}.md`, examToMarkdown(exam));
+      byId('homeMsg').textContent = saved ? `Exported to ${saved}` : '';
+    } catch (error) {
+      byId('homeMsg').textContent = `Could not export: ${error instanceof Error ? error.message : 'unknown error'}`;
+    }
   },
   'home.reset': (element) => { resetStats(indexOf(element)); render(); },
   'home.delete': (element) => { removeExam(indexOf(element)); render(); },

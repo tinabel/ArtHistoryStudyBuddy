@@ -1,6 +1,6 @@
 import type { StudyData } from './data.js';
 
-/** What the preload script exposes to the page as `window.api`. */
+/** What the page reaches as `window.api` (see renderer/js/bridge.ts). */
 export interface StudyApi {
   /** Read a markdown file (accepts ~, quotes and shell-escaped spaces). */
   readMd: (path: string) => Promise<string>;
@@ -13,6 +13,8 @@ export interface StudyApi {
   fetchText: (address: string) => Promise<{ text: string; url: string }>;
   /** Show a file picker; resolves to the chosen path or null if cancelled. */
   pickMd: () => Promise<string | null>;
+  /** Show a save dialog and write `text` there; resolves to the chosen path, or null if cancelled. */
+  saveMd: (fileName: string, text: string) => Promise<string | null>;
   /**
    * Everything saved in the database, or null if nothing has ever been saved to it.
    * Waits for the answer (it is not a promise), so the page can read its data while it starts up.
