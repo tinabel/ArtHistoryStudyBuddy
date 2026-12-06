@@ -34,6 +34,7 @@ export function createApi(invoke: Invoke): StudyApi {
     },
     fetchText: (address) => call(invoke, 'fetch_text', { address }),
     pickMd: () => call(invoke, 'pick_md'),
+    saveMd: (fileName, text) => call(invoke, 'save_md', { fileName, text }),
     loadData: () => JSON.parse(requestData('GET')) as StudyData | null,
     saveData: (data) => { requestData('POST', JSON.stringify(data)); },
   };

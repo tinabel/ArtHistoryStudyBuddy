@@ -107,13 +107,18 @@ async function runImport(path: string): Promise<void> {
   }
 }
 
-/** A picture named in the markdown file: an https:// link is kept as it is; a file beside the markdown is read and shrunk. */
+/** A picture held in the line itself, as an exported exam has it. Pictures the app saves are far smaller than this. */
+const INLINE_PICTURE = /^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/]+=*$/;
+const MAX_INLINE_PICTURE = 2_000_000;
+
+/** A picture named in the markdown file: an https:// link or inline picture is kept as it is; a file beside the markdown is read and shrunk. */
 async function pictureFor(markdownPath: string, target: string): Promise<string> {
   if (/^https:/i.test(target)) {
     const problem = validateImageUrl(target);
     if (problem) throw new Error(problem);
     return target;
   }
+  if (INLINE_PICTURE.test(target) && target.length <= MAX_INLINE_PICTURE) return target;
   if (/^[a-z][a-z0-9+.-]*:/i.test(target)) throw new Error('Only https:// links and files can be used.');
   const { bytes, mimeType } = await window.api.readImage(markdownPath, target);
   return fileToDataUrl(new File([bytes], target, { type: mimeType }));

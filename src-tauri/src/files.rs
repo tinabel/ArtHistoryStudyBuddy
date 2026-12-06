@@ -1,4 +1,4 @@
-//! Reading the files an import names. The page supplies the paths, so they are treated as untrusted: expected
+//! Reading the files an import names, and writing exported exams. The page supplies the paths, so they are treated as untrusted: expected
 //! types only, regular files only, size-capped. The checks are made on the real file, so a link named notes.md
 //! can't point at some other kind of file.
 
@@ -86,6 +86,23 @@ pub fn read_picture(markdown_path: &str, image_path: &str) -> Result<Picture, St
     Ok(Picture { bytes, mime_type })
 }
 
+/// An exam's name as a file name: no folder separators, no leading dot.
+pub fn safe_file_name(name: &str) -> String {
+    let cleaned: String = name.chars().map(|c| if c == '/' || c == ':' || c.is_control() { '-' } else { c }).collect();
+    let cleaned = cleaned.trim_start_matches('.').trim();
+    if cleaned.is_empty() || cleaned == "md" { "exam.md".into() } else { cleaned.into() }
+}
+
+/// Writes an export, only ever to a markdown or text file. Returns where it went.
+pub fn write_markdown(chosen: &Path, text: &str) -> Result<PathBuf, String> {
+    let mut file = chosen.to_path_buf();
+    if !IMPORT_EXTENSIONS.contains(&extension(&file).as_str()) {
+        file.as_mut_os_string().push(".md");
+    }
+    std::fs::write(&file, text).map_err(|error| error.to_string())?;
+    Ok(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +115,17 @@ mod tests {
         assert!(!is_inside_folder(Path::new("/other/a.png"), folder));
         assert!(!is_inside_folder(Path::new("/notes-old/a.png"), folder));
         assert!(!is_inside_folder(folder, folder));
+    }
+
+    #[test]
+    fn writes_exports_only_to_markdown_or_text_files() {
+        assert_eq!(safe_file_name("Unit 1/2: Review.md"), "Unit 1-2- Review.md");
+        assert_eq!(safe_file_name("../.md"), "-.md");
+        assert_eq!(safe_file_name(".md"), "exam.md");
+        let folder = tempfile::tempdir().unwrap();
+        let saved = write_markdown(&folder.path().join("exam.v2"), "# Exam").unwrap();
+        assert_eq!(saved, folder.path().join("exam.v2.md"));
+        assert_eq!(std::fs::read_to_string(saved).unwrap(), "# Exam");
     }
 
     #[test]

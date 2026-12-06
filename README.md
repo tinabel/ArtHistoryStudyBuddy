@@ -75,6 +75,10 @@ Group exams by class (for example *Art History 101* or *Art History 200: Western
 
 Classes are optional: with none, the home screen is a plain list of exams.
 
+### Export
+
+**Export** beside an exam saves it as a markdown file, wherever you choose. Import that file (below) to get the exam back, on this Mac or another. It holds the readings, artworks (with their pictures) and terms. It does not hold scores, the class, the random art pool, reading excerpts, nationalities or source links for works and terms: importing looks excerpts and nationalities up again, and fills any term left without a definition.
+
 ### Markdown import
 
 Type a file path (or use **Browse…**) in the exam editor. See [`sample-exam.md`](sample-exam.md).
@@ -100,6 +104,7 @@ Type a file path (or use **Browse…**) in the exam editor. See [`sample-exam.md
 
 - **Readings:** a line with a link downloads that page and keeps its opening paragraphs (and its title and author, unless the line gives them). A line with only a title (and author) is searched for in Project Gutenberg, the Internet Archive and Wikipedia, and the best match is used. If nothing is found, or a page can't be downloaded, the reading is kept with just what the file said, and the import message lists it.
 
+- A date the importer doesn't recognise can be written `(date: late 1400s)`, and a reading's author `(author: Name)` when the title has commas. Exported files use these.
 - Works get images from Wikimedia Commons, then the Met. Some may have no image.
 - **Or give the picture yourself** with markdown image syntax on the work's line: a link, or a file path relative to the markdown file (the picture must be in the same folder or below it; `.jpg`, `.png`, `.gif`, `.webp`). A path with spaces goes in angle brackets. Pictures from files are scaled down and saved inside the exam. If one can't be used, the app searches as usual and tells you.
 

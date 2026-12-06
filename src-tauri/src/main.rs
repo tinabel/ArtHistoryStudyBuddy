@@ -50,6 +50,24 @@ async fn pick_md(app: tauri::AppHandle) -> Result<Option<String>, String> {
     }
 }
 
+/** Saves an exported exam where the user chooses: the page never says where to write. */
+#[tauri::command]
+async fn save_md(app: tauri::AppHandle, file_name: String, text: String) -> Result<Option<String>, String> {
+    let chosen = app
+        .dialog()
+        .file()
+        .add_filter("Markdown", &["md", "markdown", "txt"])
+        .set_file_name(files::safe_file_name(&file_name))
+        .blocking_save_file();
+    match chosen {
+        None => Ok(None),
+        Some(file) => {
+            let path = file.into_path().map_err(|error| error.to_string())?;
+            files::write_markdown(&path, &text).map(|saved| Some(saved.to_string_lossy().into_owned()))
+        }
+    }
+}
+
 /** Opens a link in the user's browser, if it is an ordinary secure web address. Anything else is ignored. */
 #[tauri::command]
 fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
@@ -110,7 +128,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-        .invoke_handler(tauri::generate_handler![read_md, read_image, fetch_text, pick_md, open_link])
+        .invoke_handler(tauri::generate_handler![read_md, read_image, fetch_text, pick_md, save_md, open_link])
         .register_uri_scheme_protocol("study", |context, request| {
             answer_data(&context.app_handle().state::<Mutex<Database>>(), &request)
         })

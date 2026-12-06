@@ -83,7 +83,7 @@ async function study(sourceValue: string, mode: 'flash' | 'quiz'): Promise<void>
 beforeAll(async () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8');
   document.body.innerHTML = (/<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? '').replace(/<script[\s\S]*?<\/script>/g, '');
-  window.api = { readMd: jest.fn(), readImage: jest.fn(), fetchText: jest.fn(), pickMd: jest.fn(),...database };
+  window.api = { readMd: jest.fn(), readImage: jest.fn(), fetchText: jest.fn(), pickMd: jest.fn(), saveMd: jest.fn(),...database };
   stubFetch([['/departments', { departments: [{ departmentId: 11, displayName: 'European Paintings' }] }]]);
   await import('../src/renderer/js/app.js');
   store = await import('../src/renderer/js/store.js');
@@ -1141,5 +1141,35 @@ describe('readings', () => {
   it('shows no Readings button for an exam without readings', () => {
     seed();
     expect(all('[data-action="home.readings"]')).toHaveLength(0);
+  });
+});
+
+describe('export', () => {
+  it('saves the exam as markdown and says where; a failure is shown', async () => {
+    seed();
+    (window.api.saveMd as jest.Mock).mockResolvedValueOnce('/tmp/Nineteenth Century.md').mockRejectedValueOnce(new Error('disk is full'));
+    click(act('home.export'));
+    await waitFor(() => text('#homeMsg') !== '', 'message');
+    expect(window.api.saveMd).toHaveBeenCalledWith('Nineteenth Century.md', expect.stringContaining('- Edouard Manet, Olympia, 1863'));
+    expect(text('#homeMsg')).toBe('Exported to /tmp/Nineteenth Century.md');
+    click(act('home.export'));
+    await waitFor(() => text('#homeMsg').startsWith('Could not'), 'failure');
+    expect(text('#homeMsg')).toBe('Could not export: disk is full');
+  });
+});
+
+describe('importing an exported picture', () => {
+  it('keeps a picture written into the line, without reading any file', async () => {
+    const inline = 'data:image/jpeg;base64,AAAA';
+    (window.api.readMd as jest.Mock).mockResolvedValue(`# Exported\n## Artworks\n- Edgar Degas, The Dance Class, 1874 ![](${inline})`);
+    (window.api.readImage as jest.Mock).mockClear(); // earlier tests read pictures
+    stubFetch([['', {}]]);
+    click(act('home.new'));
+    setValue('#mdPath', '~/exported.md');
+    click(act('editor.importPath'));
+    await waitFor(() => text('#editorMsg').startsWith('Imported'), 'import');
+    click(act('editor.save'));
+    expect(savedExams()[0]?.works[0]?.image).toBe(inline);
+    expect(window.api.readImage).not.toHaveBeenCalled();
   });
 });
