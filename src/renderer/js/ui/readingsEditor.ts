@@ -32,7 +32,7 @@ function renderResults(message: string): void {
 
 function renderAdded(): void {
   byId('readingCount').textContent = String(readings.length);
-  byId('readingList').innerHTML = readings.map((reading, index) => resultRow({
+  byId('addedReadings').innerHTML = readings.map((reading, index) => resultRow({
     image: null,
     title: reading.title,
     subtitle: reading.author,
