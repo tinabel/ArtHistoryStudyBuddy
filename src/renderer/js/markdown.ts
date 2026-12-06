@@ -28,7 +28,7 @@ export interface ParsedExam {
 }
 
 export const stripMd = (text: string): string =>
-  text.replace(/\*\*|__|`/g, '')
+  text.replace(/\*\*|(?<!_)__(?!_)|`/g, '') // a longer run of underscores is a blank, not bold
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\*/g, '')
     .trim();
@@ -43,27 +43,31 @@ export function splitOffImage(line: string): { text: string; image: string } {
 
 /**
  * "Artist, Title, 1814 (p. 994)" -> { artist, title, date }.
- * Trailing "(p. 994)" is dropped; trailing "(movement: Romanticism)" sets the movement.
+ * Trailing "(p. 994)" is dropped; trailing "(movement: Romanticism)" sets the movement, and "(date: ...)" gives a
+ * date in any wording (the title is then left alone).
  */
 export function parseWork(line: string): ParsedWork {
   let rest = line.trim();
   let movement = '';
+  let taggedDate: string | undefined;
   for (;;) {
     const group = /\s*\(([^()]*)\)\s*$/.exec(rest);
     const inner = group?.[1] ?? '';
     const movementMatch = /^movement:\s*(.+)$/i.exec(inner);
-    if (!group || !(movementMatch || /^p+\./i.test(inner))) break;
+    const dateTag = /^date:\s*(.*)$/i.exec(inner);
+    if (!group || !(movementMatch || dateTag || /^p+\./i.test(inner))) break;
+    if (dateTag) taggedDate = (dateTag[1] ?? '').trim();
     if (movementMatch) movement = (movementMatch[1] ?? '').trim();
     rest = rest.slice(0, group.index).trim();
   }
-  let date = '';
-  const dateMatch = /,\s*((?:c\.\s*)?\d{3,4}(?:\s*[-–]\s*\d{2,4})?)\s*$/i.exec(rest);
+  let date = taggedDate ?? '';
+  const dateMatch = taggedDate !== undefined ? null : /,\s*((?:c\.\s*)?\d{3,4}(?:\s*[-–]\s*\d{2,4})?)\s*$/i.exec(rest);
   if (dateMatch) {
     date = dateMatch[1] ?? '';
     rest = rest.slice(0, dateMatch.index).trim();
   }
   const comma = rest.indexOf(',');
-  const work: ParsedWork = comma > 0
+  const work: ParsedWork = comma >= 0 // a leading comma means "no artist", for titles that hold commas
     ? { artist: rest.slice(0, comma).trim(), title: rest.slice(comma + 1).trim(), date }
     : { artist: '', title: rest, date };
   return movement ? { ...work, movement } : work;
@@ -71,7 +75,8 @@ export function parseWork(line: string): ParsedWork {
 
 /**
  * A line of the Readings section: "Title by Author", "Title, Author", "[Title](https://…)", "[Title](https://…), Author"
- * or a bare https address. Trailing page references like "(pp. 3-20)" are dropped.
+ * or a bare https address. Trailing page references like "(pp. 3-20)" are dropped. A trailing "(author: ...)" names
+ * the author and leaves the rest as the title, commas and all.
  */
 export function parseReading(line: string): ParsedReading {
   let rest = line.trim();
@@ -84,7 +89,10 @@ export function parseReading(line: string): ParsedReading {
     const bare = /https:\/\/[^\s)>]+/.exec(rest);
     if (bare) { link = bare[0]; rest = rest.replace(bare[0], ''); }
   }
-  rest = stripMd(rest).replace(/\s*\((?:pp?|ch|chapters?)\.[^()]*\)\s*$/i, '').replace(/^[\s,:–—-]+|[\s,:–—-]+$/g, '');
+  rest = stripMd(rest);
+  const authorTag = /\s*\(author:\s*([^()]*)\)$/i.exec(rest);
+  if (authorTag) return { title: rest.slice(0, authorTag.index).trim(), author: (authorTag[1] ?? '').trim(), link };
+  rest = rest.replace(/\s*\((?:pp?|ch|chapters?)\.[^()]*\)\s*$/i, '').replace(/^[\s,:–—-]+|[\s,:–—-]+$/g, '');
   const byAuthor = / by (.+)$/i.exec(rest);
   if (byAuthor) return { title: rest.slice(0, byAuthor.index).trim(), author: (byAuthor[1] ?? '').trim(), link };
   const comma = rest.lastIndexOf(','); // "Title, Author": the author is what follows the last comma
