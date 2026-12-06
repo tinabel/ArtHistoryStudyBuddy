@@ -1,6 +1,6 @@
 import type { StudyData } from './data.js';
 
-/** What the preload script exposes to the page as `window.api`. */
+/** What the page reaches as `window.api` (see renderer/js/bridge.ts). */
 export interface StudyApi {
   /** Read a markdown file (accepts ~, quotes and shell-escaped spaces). */
   readMd: (path: string) => Promise<string>;

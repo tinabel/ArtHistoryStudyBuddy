@@ -3,14 +3,13 @@ import { bookOpening, pageText } from '../textExtract.js';
 import type { Reading, ReadingCandidate } from '../types.js';
 import { READING_SOURCES, searchReadings } from './readingSearch.js';
 
-/** The text of a web page or file, as the main process downloads it. Throws a message fit to show the user. */
+/** The text of a web page or file, as the backend downloads it. Throws a message fit to show the user. */
 export async function downloadText(address: string): Promise<{ text: string; url: string }> {
   try {
     return await window.api.fetchText(address);
   } catch (error) {
-    // Electron wraps the main process's message: "Error invoking remote method 'fetch-text': Error: <message>".
     const message = error instanceof Error ? error.message : '';
-    throw new Error(message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') || 'Could not download that page.', { cause: error });
+    throw new Error(message || 'Could not download that page.', { cause: error });
   }
 }
 

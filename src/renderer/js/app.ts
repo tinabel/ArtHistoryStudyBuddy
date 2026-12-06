@@ -4,6 +4,7 @@
 //   data-action="view.name"  -> click
 //   data-change="view.name"  -> change
 //   data-enter="view.name"   -> Enter key
+import './bridge.js'; // first: sets up window.api before anything reads it
 import * as editor from './ui/editor.js';
 import * as home from './ui/home.js';
 import * as readingList from './ui/readingList.js';

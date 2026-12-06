@@ -1,12 +1,13 @@
 # Art History Study Buddy
 
-Art history study and review app for macOS (Electron + TypeScript). Build exams from readings, artworks and terms, then drill them with flashcards or multiple-choice quizzes. Scores are saved per exam.
+Art history study and review app for macOS (Tauri: TypeScript page, Rust backend). Build exams from readings, artworks and terms, then drill them with flashcards or multiple-choice quizzes. Scores are saved per exam.
 
 ## Requirements
 
 - macOS
 - [Node.js](https://nodejs.org) 22.13 or newer (includes `npm`)
 - [Git](https://git-scm.com)
+- [Rust](https://www.rust-lang.org/tools/install) (stable) and the Xcode command line tools (`xcode-select --install`), to build the app
 - Internet connection (artwork images, definitions and nationalities are fetched live)
 
 ## Installation
@@ -23,7 +24,7 @@ npm install
 npm start
 ```
 
-This compiles the TypeScript to `build/` and launches the app.
+This compiles the TypeScript to `build/`, compiles the Rust backend and launches the app. The first run takes a few minutes.
 
 ## Build the installer
 
@@ -31,11 +32,9 @@ This compiles the TypeScript to `build/` and launches the app.
 npm run dist
 ```
 
-This packages the app and wraps it in `dist/Art-History-Study-Buddy-<version>-<arch>.dmg` for your Mac's architecture (Apple Silicon or Intel). Open the `.dmg` and drag **Art History Study Buddy** onto **Applications**.
+This builds the app and its installer under `src-tauri/target/release/bundle/`: the `.app` in `macos/` and the `.dmg` in `dmg/`, for your Mac's architecture (Apple Silicon or Intel). Open the `.dmg` and drag **Art History Study Buddy** onto **Applications**.
 
 The app icon lives in `assets/` (`icon.png` is the 1024 px master, `icon.icns` is generated from it).
-
-To build just the `.app` without the installer, run `npm run package`; it lands in `dist/Art History Study Buddy-darwin-<arch>/`.
 
 **First launch on another Mac:** the app is only ad-hoc signed (no paid Apple Developer ID), so macOS will say it can't verify the developer. Right-click the app → **Open** → **Open**. If macOS says the app is "damaged", run `xattr -cr "/Applications/Art History Study Buddy.app"` once.
 
@@ -43,7 +42,7 @@ An installer built on Apple Silicon only runs on Apple Silicon; build on an Inte
 
 Exams, classes and scores are saved in a SQLite database, `~/Library/Application Support/art-history-study/study.sqlite`. The installed app and `npm start` share that file, so they see the same exams. To back up or move your exams, copy that file while the app is closed.
 
-Earlier versions kept exams in the app's browser storage. The first time this version starts it copies them into the database; the old copy is left where it was.
+**Coming from the Electron version:** the database is the same file, so exams carry over. Quit the old app before opening this one. Very old versions (before the database) kept exams in the app's browser storage, which this version can't read: open them once in the last Electron version first.
 
 ## Usage
 
@@ -129,13 +128,13 @@ Type a file path (or use **Browse…**) in the exam editor. See [`sample-exam.md
 | `npm run lint` | ESLint with `typescript-eslint` (strict, type-checked) |
 | `npm test` | Run the Jest tests |
 | `npm run test:coverage` | Tests with a coverage report |
+| `npm run test:rust` | Run the Rust backend tests |
 | `npm run check:apis` | Live check that the museum, Wikimedia and Wikidata services still answer as the app expects (the tests stub the network, so they can't notice a service changing) |
-| `npm run package` | Build and package the `.app` |
-| `npm run dist` | Package, then build the `.dmg` installer |
+| `npm run dist` | Build the `.app` and the `.dmg` installer |
 
 Tests never touch the network: `fetch` is stubbed. UI tests run the real UI modules in jsdom.
 
-Pull requests run typecheck, lint, tests and build in GitHub Actions (`.github/workflows/ci.yml`).
+Pull requests run typecheck, lint, tests and build, plus the Rust tests, in GitHub Actions (`.github/workflows/ci.yml`).
 
 ### Adding a place to search
 
@@ -151,19 +150,16 @@ The app is built on the assumption that the page (and anything it loads from the
 
 | Rule | Where |
 |---|---|
-| The page runs sandboxed, without Node, and can't navigate away, open windows or use the camera, microphone or location | `src/main/main.ts` |
+| The page can't navigate away or open windows, and is granted no Tauri plugin permissions: it can call only the app's own commands and `study:` data address | `src-tauri/src/main.rs`, `src-tauri/capabilities/default.json` |
 | The page may only load scripts and styles from the app itself, images over `https:`/`data:`, and data from the few services it uses (listed there) | the Content-Security-Policy in `src/renderer/index.html` |
-| Requests from the page to the main process are accepted only from the app's own `index.html` | `checkSender` in `src/main/ipc.ts` |
-| Importing reads only `.md`, `.markdown` and `.txt` files up to 5 MB, checked on the real file behind any link | `read-md` in `src/main/ipc.ts` |
-| Downloading a page for a reading (`fetch-text`): public `https:` addresses only, on the standard port; a host name is looked up at the moment of connecting and refused if any address is loopback, private, link-local or otherwise not public (this also covers redirects, of which there are at most 3); text only, 1 MB at most, 15 seconds at most | `src/main/fetchText.ts` |
-| Pictures named in a markdown file are read only from that file's folder or below, and only `.jpg`, `.png`, `.gif`, `.webp` up to 15 MB | `read-image` in `src/main/ipc.ts` |
-| SQL is run only with `?` parameters, never built from text; every value is type-checked going in and coming out | `src/main/database.ts` |
+| Importing reads only `.md`, `.markdown` and `.txt` files up to 5 MB, checked on the real file behind any link | `read_markdown` in `src-tauri/src/files.rs` |
+| Downloading a page for a reading: public `https:` addresses only, on the standard port; a host name is looked up at the moment of connecting and refused if any address is loopback, private, link-local or otherwise not public (this also covers redirects, of which there are at most 3); no proxy; text only, 1 MB at most, 15 seconds at most | `src-tauri/src/fetch_text.rs` |
+| Pictures named in a markdown file are read only from that file's folder or below, and only `.jpg`, `.png`, `.gif`, `.webp` up to 15 MB | `read_picture` in `src-tauri/src/files.rs` |
+| SQL is run only with `?` parameters, never built from text; everything the page sends is parsed into fixed types before it is stored | `src-tauri/src/database.rs` |
 | Text from files, the internet or the user is escaped before it becomes HTML | `escapeHtml` in `src/renderer/js/ui/dom.ts`; use it for every `${...}` put into `innerHTML` |
-| Links open in the browser only if they are `https:` | `openInBrowser` in `main.ts`, `sourceLink` in `dom.ts` |
-| Only one copy of the app runs at a time, so two can't overwrite each other's saves | the lock at the bottom of `main.ts` |
-| Nothing shipped with the app has a known vulnerability | `npm audit --omit=dev`, run in CI |
-
-Keep Electron on a supported version (the newest three major versions get security fixes): `npm install --save-dev electron@latest`, then `npm test` and `npm start`.
+| Links open in the browser only if they are `https:` | `open_link` in `main.rs`, `sourceLink` in `dom.ts` |
+| Only one copy of the app runs at a time, so two can't overwrite each other's saves | the single-instance plugin in `main.rs` |
+| Nothing shipped in the page has a known vulnerability | `npm audit --omit=dev`, run in CI |
 
 Known limits:
 
@@ -174,22 +170,21 @@ Known limits:
 
 ### Dependency notes
 
-- `package.json` forces `minimatch` to `^11.0.1` (`overrides`) to resolve a denial-of-service advisory (GHSA-g3hv-75wg-m249). ESLint, typescript-eslint, `@electron/asar` and Jest's coverage helper still ask for `minimatch` 9 or 10, and none of their latest releases has moved on. Remove the override once they do.
-- `glob` (moderate, GHSA-3g3m-2fjr-6pw4) is pulled in by `@electron/packager` and Jest. The only "fix" npm offers is a much older packager. It is used while building and testing, and is not part of the app.
 - `deepmerge` (low severity, prototype poisoning, GHSA-gcqx-w48m-w2h4) is pulled in by Jest, and no patched version exists. It only merges Jest's own configuration during development and is not part of the app.
 
 ### Project structure
 
 ```
+src-tauri/         the Rust backend (Tauri)
+  src/
+    main.rs          creates the window; the commands and the data address the page calls
+    database.rs      the SQLite database: tables, load, save, and the types every value must fit
+    files.rs         reads the files an import names
+    fetch_text.rs    downloads a page for a reading, refusing anything not on the public internet
+  tauri.conf.json    app name, window-less config and installer settings
+  capabilities/      what the page is permitted (nothing beyond the app's own commands)
 src/
-  main/            Electron main process (CommonJS)
-    database.ts      the SQLite database: tables, load, save, and checks on every value
-    main.ts          creates the window
-    ipc.ts           what the sandboxed page can't do itself: read files, reach the database
-    fetchText.ts     downloads a page for a reading, refusing anything not on the public internet
-    paths.ts         path normalisation (pure)
-    preload.ts       exposes a typed window.api to the page
-  shared/          contracts shared by main and renderer
+  shared/          contracts between the page and the backend
     api.d.ts         window.api
     data.d.ts        the shapes that get saved (exam, work, term…)
   renderer/        the page (ES modules, runs in the browser)
@@ -197,10 +192,10 @@ src/
     styles.css       styles only
     js/
       app.ts           entry point: event dispatch, view registration
+      bridge.ts        connects window.api to the Rust backend
       ui/              DOM rendering and event handlers (home, editor, study, editDetails, router, dom helpers)
       quiz.ts          study logic: sources, cards, multiple-choice answers
       store.ts         exams, classes and scores; loads and saves them through window.api
-      legacyStorage.ts read-only: exams from versions that used browser storage
       markdown.ts      pure parsing of markdown and term text
       textMask.ts      pure: hides a term inside its definition
       years.ts         pure: find the year in a date, make plausible wrong dates
@@ -212,7 +207,7 @@ test/              Jest tests (unit, plus jsdom UI tests)
 build/             compiled output (git-ignored)
 ```
 
-Dependencies point one way: `ui` → `quiz` / `store` / `services` → `api`. Only `ui` touches the DOM, only `store` loads and saves data, and only `main/database.ts` touches SQLite.
+Dependencies point one way: `ui` → `quiz` / `store` / `services` → `api`. Only `ui` touches the DOM, only `store` loads and saves data, and only `src-tauri/src/database.rs` touches SQLite.
 
 Lookup failures follow one rule: the Wikidata client (`api/wikidata.ts`) returns `''` for "not on Wikidata" and throws when it can't be reached; `services/workInfo.ts` turns a throw into `null`. Nothing saves a `null` result, so the next study session asks again.
 
@@ -222,7 +217,7 @@ Names say what they hold: `work`, `metObject`, `colonIndex`, not `w`, `o`, `i`. 
 
 ### Saved data (SQLite)
 
-The database uses Node's built-in `node:sqlite`, so there is no extra package to install or rebuild. You can inspect it with any SQLite tool, for example `sqlite3 ~/Library/Application\ Support/art-history-study/study.sqlite .schema`.
+The backend uses `rusqlite`, with SQLite built into the app. You can inspect it with any SQLite tool, for example `sqlite3 ~/Library/Application\ Support/art-history-study/study.sqlite .schema`.
 
 | Table | Holds |
 |---|---|
@@ -233,8 +228,8 @@ The database uses Node's built-in `node:sqlite`, so there is no extra package to
 | `terms` | Each exam's terms, one row each |
 
 - The page keeps the whole list in memory (`store.ts`) and every change saves all of it again in one transaction, so a failed save leaves the previous data intact.
-- To save a new field: add it to `src/shared/data.d.ts`, then to the table, the `INSERT` and the row-reading function in `src/main/database.ts`. An existing database also needs an `ALTER TABLE … ADD COLUMN` there.
-- SQL is only ever run with bound `?` parameters, and every value from the page is type-checked before it is stored.
+- To save a new field: add it to `src/shared/data.d.ts`, then to the type, the table, the `INSERT` and the row-reading function in `src-tauri/src/database.rs`. An existing database also needs an `ALTER TABLE … ADD COLUMN` there.
+- SQL is only ever run with bound `?` parameters, and everything from the page is parsed into fixed types before it is stored.
 
 ### Styling
 

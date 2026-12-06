@@ -10,7 +10,7 @@ import { fileToDataUrl } from '../src/renderer/js/ui/image.js';
 import { fakeDatabase } from './helpers/fakeDatabase.js';
 import { restoreFetch, stubFetch } from './helpers/fakeFetch.js';
 
-// Resizing needs a real <canvas>, which jsdom lacks; the file-to-thumbnail step is replaced here and checked in Electron.
+// Resizing needs a real <canvas>, which jsdom lacks; the file-to-thumbnail step is replaced here and checked in the app.
 jest.mock('../src/renderer/js/ui/image.js', () => ({ fileToDataUrl: jest.fn() }));
 
 jest.setTimeout(20_000);
@@ -1085,7 +1085,7 @@ describe('readings', () => {
   });
 
   it('says why a pasted link was refused', async () => {
-    (window.api.fetchText as jest.Mock).mockRejectedValue(new Error("Error invoking remote method 'fetch-text': Error: That address is not on the public internet."));
+    (window.api.fetchText as jest.Mock).mockRejectedValue(new Error("That address is not on the public internet."));
     stubFetch([['/departments', { departments: [] }]]);
     click(act('home.new'));
     setValue('#readingQ', 'https://192.168.0.1/');
