@@ -1070,7 +1070,8 @@ describe('readings', () => {
     expect(text('#readingResults')).toContain('Mary Shelley · Project Gutenberg');
     click(act('readings.addResult'));
     await waitFor(() => text('#readingCount') === '1', 'reading added');
-    expect(text('#readingList')).toContain('You will rejoice to hear');
+    expect(text('#addedReadings')).toContain('You will rejoice to hear');
+    expect(find('#addedReadings').hidden).toBe(false);
 
     setValue('#readingQ', 'https://example.org/page');
     find('#readingQ').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -1124,12 +1125,17 @@ describe('readings', () => {
   it('the reading list view shows every reading, folds out its excerpt, and goes back', () => {
     seed({ works: [], terms: [], readings });
     click(act('home.readings'));
-    expect(find('#readingList').hidden).toBe(false);
+    expect(find('section#readingList').hidden).toBe(false);
     expect(all('#readingListBody details')).toHaveLength(4);
     expect(text('#readingListBody')).toContain('Seeing comes before words');
     expect(all('#readingListBody a').map((link) => link.getAttribute('href'))).toEqual(['https://example.org/wos', 'https://example.org/orientalism']);
     click(act('readingList.back'));
     expect(view()).toBe('home');
+  });
+
+  it('gives every element in the page its own id', () => {
+    const ids = all('[id]').map((element) => element.id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
   it('shows no Readings button for an exam without readings', () => {
