@@ -1,5 +1,5 @@
-// What the app saves: the shapes shared by the page (which uses them) and the main process (which stores them
-// in SQLite, see main/database.ts). Adding a field here means adding a column there.
+// What the app saves: the shapes shared by the page (which uses them) and the backend (which stores them
+// in SQLite, see src-tauri/src/database.rs). Adding a field here means adding a column there.
 
 export interface Work {
   id: string | number;

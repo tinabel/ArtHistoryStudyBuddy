@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['build/**', 'dist/**', 'coverage/**', 'node_modules/**', '.claude/**']),
+  globalIgnores(['build/**', 'dist/**', 'coverage/**', 'node_modules/**', 'src-tauri/**', '.claude/**']),
 
   {
     files: ['**/*.ts'],
@@ -21,7 +21,6 @@ export default defineConfig([
     },
   },
   { files: ['src/renderer/**/*.ts'], languageOptions: { globals: globals.browser } },
-  { files: ['src/main/**/*.ts'], languageOptions: { globals: globals.node } },
   {
     // Tests stub globals and poke at internals, so a few strictness rules are relaxed here.
     files: ['test/**/*.ts'],

@@ -1,27 +1,13 @@
 // Exams, classes and scores: the app's saved data. The only module that loads or saves it.
 //
-// The data lives in a SQLite database kept by the main process (main/database.ts), reached through
+// The data lives in a SQLite database kept by the backend (src-tauri/src/database.rs), reached through
 // `window.api`. Everything is loaded once at startup and held here; every change saves the whole lot again.
 //
 // A class ("course" in code) is just a name: exams point at it with `exam.course`. The list of names is saved
 // separately so a class can exist before it has any exams.
-import { loadLegacyExams } from './legacyStorage.js';
 import type { Exam, Kind, Score, StudyData } from './types.js';
 
-function load(): StudyData {
-  const saved = window.api.loadData();
-  if (saved) return saved;
-  // Nothing in the database yet: carry over exams from versions that kept them in the browser's storage.
-  const legacy: StudyData = { courses: [], exams: loadLegacyExams() };
-  try {
-    if (legacy.exams.length) window.api.saveData(legacy);
-  } catch (error) {
-    console.error('Could not copy earlier exams into the database; they are still shown.', error);
-  }
-  return legacy;
-}
-
-const { exams, courses } = load();
+const { exams, courses }: StudyData = window.api.loadData() ?? { courses: [], exams: [] };
 for (const exam of exams) ensureCourse(exam.course ?? '');
 
 /** Throws if the data can't be written. */

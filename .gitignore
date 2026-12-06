@@ -39,3 +39,7 @@ next-env.d.ts
 /dist/
 /build/
 /coverage/
+
+# Rust build output and generated schemas
+/src-tauri/target/
+/src-tauri/gen/

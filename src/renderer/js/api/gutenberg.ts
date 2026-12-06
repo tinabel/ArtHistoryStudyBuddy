@@ -1,5 +1,5 @@
 // Project Gutenberg, searched through Gutendex (https://gutendex.com), a free catalogue of its books. No key needed.
-// Gutendex does not allow the page to ask it directly (no CORS), so the request goes through the main process.
+// Gutendex does not allow the page to ask it directly (no CORS), so the request goes through the backend.
 import type { ReadingCandidate } from '../types.js';
 
 const SEARCH = 'https://gutendex.com/books/';
