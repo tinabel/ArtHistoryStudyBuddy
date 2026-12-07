@@ -176,7 +176,7 @@ Known limits:
 
 ### Dependency notes
 
-- `deepmerge` (low severity, prototype poisoning, GHSA-gcqx-w48m-w2h4) is pulled in by Jest, and no patched version exists. It only merges Jest's own configuration during development and is not part of the app.
+- `package.json` has `overrides` that force patched versions of `glob` and `minimatch`, which Jest would otherwise pull in at vulnerable versions. Both are development tools, not part of the app. Remove the overrides once Jest asks for patched versions itself.
 
 ### Project structure
 
@@ -199,7 +199,7 @@ src/
     js/
       app.ts           entry point: event dispatch, view registration
       bridge.ts        connects window.api to the Rust backend
-      ui/              DOM rendering and event handlers (home, editor, readingsEditor, readingList, study, editDetails, router, image resizing, dom helpers)
+      ui/              DOM rendering and event handlers (home, editor, readingsEditor, readingList, study, editDetails, router, actions, image resizing, dom helpers)
       quiz.ts          study logic: sources, cards, multiple-choice answers
       store.ts         exams, classes and scores; loads and saves them through window.api
       markdown.ts      pure parsing of markdown and term text

@@ -94,10 +94,15 @@ pub fn safe_file_name(name: &str) -> String {
 }
 
 /// Writes an export, only ever to a markdown or text file. Returns where it went.
+/// The save window confirms replacing only the name it was given, so a name that gets ".md" added here
+/// must not already be taken.
 pub fn write_markdown(chosen: &Path, text: &str) -> Result<PathBuf, String> {
     let mut file = chosen.to_path_buf();
     if !IMPORT_EXTENSIONS.contains(&extension(&file).as_str()) {
         file.as_mut_os_string().push(".md");
+        if file.exists() {
+            return Err(format!("{} already exists. Export again and choose that file to replace it.", file.display()));
+        }
     }
     std::fs::write(&file, text).map_err(|error| error.to_string())?;
     Ok(file)
@@ -125,7 +130,13 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let saved = write_markdown(&folder.path().join("exam.v2"), "# Exam").unwrap();
         assert_eq!(saved, folder.path().join("exam.v2.md"));
-        assert_eq!(std::fs::read_to_string(saved).unwrap(), "# Exam");
+        assert_eq!(std::fs::read_to_string(&saved).unwrap(), "# Exam");
+
+        // An added ".md" never replaces a file; choosing the full name does.
+        assert!(write_markdown(&folder.path().join("exam.v2"), "# New").unwrap_err().contains("already exists"));
+        assert_eq!(std::fs::read_to_string(&saved).unwrap(), "# Exam");
+        write_markdown(&saved, "# New").unwrap();
+        assert_eq!(std::fs::read_to_string(&saved).unwrap(), "# New");
     }
 
     #[test]
