@@ -1,21 +1,13 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Only the latest code on `main` gets security fixes. Older builds and pre-releases are not patched: build the app again from `main`.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Please don't put the details of a vulnerability in a public issue. [Open an issue](https://github.com/tinabel/ArtHistoryStudyBuddy/issues/new) that only asks for a private way to report one, and the details can be sent there.
 
-Use this section to tell people how to report a vulnerability.
+## How the app is protected
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+The rules the code keeps, and the known limits, are in the [Security section of the README](README.md#security).
