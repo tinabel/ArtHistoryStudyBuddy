@@ -158,6 +158,7 @@ The app is built on the assumption that the page (and anything it loads from the
 | The page can't navigate away or open windows, and is granted no Tauri plugin permissions: it can call only the app's own commands and `study:` data address | `src-tauri/src/main.rs`, `src-tauri/capabilities/default.json` |
 | The page may only load scripts and styles from the app itself, images over `https:`/`data:`, and data from the few services it uses (listed there) | the Content-Security-Policy in `src/renderer/index.html` |
 | Importing reads only `.md`, `.markdown` and `.txt` files up to 5 MB, checked on the real file behind any link | `read_markdown` in `src-tauri/src/files.rs` |
+| An exam is exported only to the place you choose in the save window (the page never says where to write), and only as a `.md`, `.markdown` or `.txt` file | `save_md` in `main.rs`, `write_markdown` in `files.rs` |
 | Downloading a page for a reading: public `https:` addresses only, on the standard port; a host name is looked up at the moment of connecting and refused if any address is loopback, private, link-local or otherwise not public (this also covers redirects, of which there are at most 3); no proxy; text only, 1 MB at most, 15 seconds at most | `src-tauri/src/fetch_text.rs` |
 | Pictures named in a markdown file are read only from that file's folder or below, and only `.jpg`, `.png`, `.gif`, `.webp` up to 15 MB | `read_picture` in `src-tauri/src/files.rs` |
 | SQL is run only with `?` parameters, never built from text; everything the page sends is parsed into fixed types before it is stored | `src-tauri/src/database.rs` |
@@ -175,7 +176,7 @@ Known limits:
 
 ### Dependency notes
 
-- `deepmerge` (low severity, prototype poisoning, GHSA-gcqx-w48m-w2h4) is pulled in by Jest, and no patched version exists. It only merges Jest's own configuration during development and is not part of the app.
+- `package.json` has `overrides` that force patched versions of `glob` and `minimatch`, which Jest would otherwise pull in at vulnerable versions. Both are development tools, not part of the app. Remove the overrides once Jest asks for patched versions itself.
 
 ### Project structure
 
@@ -184,7 +185,7 @@ src-tauri/         the Rust backend (Tauri)
   src/
     main.rs          creates the window; the commands and the data address the page calls
     database.rs      the SQLite database: tables, load, save, and the types every value must fit
-    files.rs         reads the files an import names
+    files.rs         reads the files an import names, writes exported exams
     fetch_text.rs    downloads a page for a reading, refusing anything not on the public internet
   tauri.conf.json    app name, window-less config and installer settings
   capabilities/      what the page is permitted (nothing beyond the app's own commands)
@@ -198,16 +199,21 @@ src/
     js/
       app.ts           entry point: event dispatch, view registration
       bridge.ts        connects window.api to the Rust backend
-      ui/              DOM rendering and event handlers (home, editor, study, editDetails, router, dom helpers)
+      ui/              DOM rendering and event handlers (home, editor, readingsEditor, readingList, study, editDetails, router, actions, image resizing, dom helpers)
       quiz.ts          study logic: sources, cards, multiple-choice answers
       store.ts         exams, classes and scores; loads and saves them through window.api
       markdown.ts      pure parsing of markdown and term text
+      exportMarkdown.ts  pure: writes an exam as markdown that markdown.ts can read back
+      textExtract.ts   pure: cuts web pages and book files down to a reading's excerpt
+      imageUrl.ts      pure: checks a pasted image link
       textMask.ts      pure: hides a term inside its definition
       years.ts         pure: find the year in a date, make plausible wrong dates
-      services/        multi-step workflows: import, image lookup, work search across sources, work info (nationality, movement), random art
+      services/        multi-step workflows: import, image lookup, work and reading search across sources, reading excerpts, work info (nationality, movement), random art
       api/             one client per data source: Met, Art Institute of Chicago, Cleveland, Archive, Gutenberg, Wikimedia Commons, Wikipedia, Wikidata
       data/            fallback quiz answers (famous artists, titles, movements)
-      types.ts, util.ts
+      types.ts, util.ts, global.d.ts
+scripts/           copies HTML/CSS into build/; the live service check
+assets/            app icon
 test/              Jest tests (unit, plus jsdom UI tests)
 build/             compiled output (git-ignored)
 ```
